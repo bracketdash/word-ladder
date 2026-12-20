@@ -1,0 +1,106 @@
+// Word Ladder Solver checks. Run with: npm test, or node tests/ladder.test.js
+"use strict";
+const L = require("../ladder.js");
+const W = require("playset-words");
+const Random = require("playset/utils").random;
+
+const { check, eq, section, done } = require("./check.js").suite();
+
+const WORDS = new Set(W.list("enable"));
+const ABC = "abcdefghijklmnopqrstuvwxyz";
+
+/** Every word one letter from `w`, found by trying every letter in every place. */
+function plainNeighbors(w, extra = []) {
+  const out = [];
+  for (let i = 0; i < w.length; i++) {
+    for (const c of ABC) {
+      if (c === w[i]) continue;
+      const v = w.slice(0, i) + c + w.slice(i + 1);
+      if (WORDS.has(v) || extra.includes(v)) out.push(v);
+    }
+  }
+  return out;
+}
+/** Every shortest ladder, by plain breadth-first search (only for pairs with few of them). */
+function plainLadders(from, to) {
+  const ends = [from, to];
+  const dist = new Map([[from, 0]]);
+  const back = new Map();
+  let layer = [from];
+  while (layer.length && !dist.has(to)) {
+    const next = [];
+    for (const w of layer) {
+      for (const v of plainNeighbors(w, ends)) {
+        if (!dist.has(v)) { dist.set(v, dist.get(w) + 1); back.set(v, [w]); next.push(v); }
+        else if (dist.get(v) === dist.get(w) + 1) back.get(v).push(w);
+      }
+    }
+    layer = next;
+  }
+  if (!dist.has(to)) return [];
+  const walk = (w) => (w === from ? [[from]] : back.get(w).flatMap((p) => walk(p).map((path) => [...path, w])));
+  return walk(to);
+}
+const isLadder = (path, from, to) => path[0] === from && path[path.length - 1] === to &&
+  path.slice(1).every((w, i) => L.changes(path[i], w).length === 1) &&
+  path.slice(1, -1).every((w) => WORDS.has(w));
+const rarest = (path) => Math.max(0, ...path.slice(1, -1).map(L.cost));
+const total = (path) => path.slice(1, -1).reduce((s, w) => s + L.cost(w), 0);
+
+section("words", () => {
+  eq("typed words: lowercase a to z, at most 15 letters", ["Cold", " w-a r m ", "x".repeat(20), null].map(L.cleanWord), ["cold", "warm", "x".repeat(15), ""]);
+  eq("where two words differ", [L.changes("cold", "cord"), L.changes("cold", "warm"), L.changes("cat", "cat")], [[2], [0, 1, 2, 3], []]);
+  eq("in the list", ["cold", "cord", "qzxv"].map(L.isWord), [true, true, false]);
+  check("everyday words cost less than rare ones", L.cost("cold") < L.cost("cord") && L.cost("cord") < L.cost("tye") && L.cost("qzxv") === L.RARE);
+  const plain = plainNeighbors("cold").sort();
+  eq("neighbors: every word one letter away", L.oneAway("cold").sort(), plain);
+  check("including an end that isn't a word", L.oneAway("cole", ["cqle"]).includes("cqle") && !L.oneAway("cold", ["cqle"]).includes("cqle"));
+});
+
+section("the shortest ladders match a plain search", () => {
+  for (const [from, to] of [["cat", "dog"], ["ape", "man"], ["head", "tail"], ["love", "hate"], ["wheat", "bread"], ["cold", "warm"]]) {
+    const r = L.solve(from, to);
+    const plain = plainLadders(from, to);
+    eq(`${from} → ${to}: the fewest steps`, r.steps, plain[0].length - 1);
+    if (plain.length <= 50) eq(`${from} → ${to}: every shortest ladder, once each`, r.ladders.map((p) => p.join(" ")).sort(), plain.map((p) => p.join(" ")).sort());
+    check(`${from} → ${to}: each ladder is real words, one letter at a time`, r.ladders.every((p) => isLadder(p, from, to) && p.length === r.steps + 1));
+    const order = r.ladders.every((p, i) => !i || rarest(r.ladders[i - 1]) < rarest(p) || (rarest(r.ladders[i - 1]) === rarest(p) && total(r.ladders[i - 1]) <= total(p) + 1e-9));
+    check(`${from} → ${to}: ladders with rarer words come later`, order);
+  }
+  eq("ape → man: the everyday ladder first", L.solve("ape", "man").ladders[0], ["ape", "apt", "opt", "oat", "mat", "man"]);
+  eq("cold → warm: the classic", L.solve("cold", "warm").ladders[0], ["cold", "cord", "word", "ward", "warm"]);
+  const many = L.solve("stone", "money");
+  check("a pair with many ladders gives at most 50, all shortest", many.ladders.length <= 50 && many.ladders.every((p) => isLadder(p, "stone", "money") && p.length === many.steps + 1));
+  eq("upper case is fine", L.solve("CAT", "Dog").steps, 3);
+});
+
+section("when there's no ladder", () => {
+  eq("different lengths", L.solve("cat", "door").error, "length");
+  eq("a word missing", [L.solve("", "door").error, L.solve("cat", "").error], ["empty", "empty"]);
+  eq("the same word", [L.solve("cat", "cat").steps, L.solve("cat", "cat").ladders], [0, [["cat"]]]);
+  eq("nothing joins them", L.solve("zzz", "cat").error, "none");
+  const odd = L.solve("cqt", "dog");
+  eq("an end that isn't a word still works, and is named", [odd.steps, odd.missing], [plainLadders("cqt", "dog")[0].length - 1, ["cqt"]]);
+  check("and its ladder steps off it at once", isLadder(odd.ladders[0], "cqt", "dog"));
+});
+
+section("random pairs", () => {
+  const rng = Random.seeded(5);
+  let last = [];
+  for (let i = 0; i < 5; i++) {
+    const [from, to] = L.randomPair(rng, last);
+    const r = L.solve(from, to);
+    check(`pair ${i + 1} (${from} → ${to}): everyday words of 4 or 5 letters`, from.length === to.length && [4, 5].includes(from.length) && L.cost(from) < 13 && L.cost(to) < 13);
+    check(`pair ${i + 1}: 4 to 6 steps apart`, r.steps >= 4 && r.steps <= 6, r.steps);
+    check(`pair ${i + 1}: not the last start again`, from !== last[0]);
+    last = [from, to];
+  }
+});
+
+section("saves", () => {
+  eq("nothing saved", L.normalize(null), { from: "", to: "" });
+  eq("a good save", L.normalize({ from: "cold", to: "warm" }), { from: "cold", to: "warm" });
+  eq("a broken one", L.normalize({ from: 5, to: "W4RM!" }), { from: "", to: "wrm" });
+});
+
+done();

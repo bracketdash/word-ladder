@@ -1,0 +1,12 @@
+{
+  "name": "word-ladder",
+  "private": true,
+  "description": "Type two words to see the shortest word ladder between them, changing one letter at a time, made of the most everyday words.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "playset": "^1.1.0",
+    "playset-words": "^1.1.0"
+  }
+}
