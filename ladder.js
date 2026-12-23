@@ -7,7 +7,7 @@
 (function (root) {
   "use strict";
 
-  const Words = (root.Playset && root.Playset.words) || require("playset-words");
+  const Words = (root.Playset && root.Playset.words) || require("anna-gram");
   const Random = (root.Playset && root.Playset.random) || require("playset/utils").random;
 
   const MAX = 15; // the longest word the page takes
@@ -27,12 +27,9 @@
 
   /* ---------- the dictionary ----------
      ENABLE gives the words; each costs about how surprising it is (in bits,
-     from how often it's used), so everyday words cost least. Words of each
-     length are grouped by pattern ("c?t" holds cat, cot and cut), so a word's
-     neighbors are a few lookups away. */
+     from how often it's used), so everyday words cost least. */
   let words = null;
   let costs = null;
-  const patterns = new Map(); // length -> Map(pattern -> [words])
 
   function dictionary() {
     if (!words) {
@@ -40,22 +37,6 @@
       costs = Words.wordCosts({ ranked: Words.list("common"), all: words, rank: 1, rare: RARE });
     }
     return { words, costs };
-  }
-
-  function byPattern(n) {
-    if (!patterns.has(n)) {
-      const map = new Map();
-      for (const w of dictionary().words) {
-        if (w.length !== n) continue;
-        for (let i = 0; i < n; i++) {
-          const p = w.slice(0, i) + "?" + w.slice(i + 1);
-          if (!map.has(p)) map.set(p, []);
-          map.get(p).push(w);
-        }
-      }
-      patterns.set(n, map);
-    }
-    return patterns.get(n);
   }
 
   /** Whether `word` is in the word list. */
@@ -72,12 +53,7 @@
 
   /** Every word one letter away from `word`, plus any of `extra` (the two ends, which may not be in the list). */
   function oneAway(word, extra = []) {
-    const map = byPattern(word.length);
-    const out = new Set();
-    for (let i = 0; i < word.length; i++) {
-      const p = word.slice(0, i) + "?" + word.slice(i + 1);
-      for (const w of map.get(p) || []) if (w !== word) out.add(w);
-    }
+    const out = new Set(Words.neighbors(word));
     for (const w of extra) if (w !== word && w.length === word.length && changes(w, word).length === 1) out.add(w);
     return [...out];
   }

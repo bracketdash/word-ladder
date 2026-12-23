@@ -11,7 +11,7 @@ The arrows button between the words swaps them round. **Random pair** picks two 
 
 ## Words
 
-Words come from the ENABLE word-game list (about 173,000 words, no names), which comes with Playset's words plugin. A start or end word that isn't in the list still works: the ladder steps off it straight onto real words.
+Words come from the ENABLE word-game list (about 173,000 words, no names), which comes with AnnaGram. A start or end word that isn't in the list still works: the ladder steps off it straight onto real words.
 
 ## How it works
 
@@ -21,6 +21,6 @@ Many ladders are usually that short, and some use words nobody says. Each word h
 
 ## Built with
 
-[Playset](https://bracketdash.github.io/playset/) draws the page: its stylesheet, the help window and the light / dark / system switch. Its utils plugin saves the words and picks a random pair, and its words plugin brings the ENABLE list, the `common` list of the most used words and the word costs. All of it loads from jsDelivr, so the folder is just the page, `app.js` (the page's code), `ladder.js` (the search) and `styles.css`. Open `index.html` straight from disk, or see it live.
+[Playset](https://bracketdash.github.io/playset/) draws the page: its stylesheet, the help window and the light / dark / system switch. Its utils plugin saves the words and picks a random pair, and [AnnaGram](https://bracketdash.github.io/anna-gram/), a word library that plugs into Playset, brings the ENABLE list, the `common` list of the most used words and the word costs. All of it loads from jsDelivr, so the folder is just the page, `app.js` (the page's code), `ladder.js` (the search) and `styles.css`. Open `index.html` straight from disk, or see it live.
 
 Tests: `npm install`, then `npm test`. `tests/ladder.test.js` checks the ladders against a plain search that tries every letter in every place, that each is real words one letter apart, the order, words that don't connect or aren't in the list, and random pairs.

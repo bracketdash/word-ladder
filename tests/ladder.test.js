@@ -1,7 +1,7 @@
 // Word Ladder Solver checks. Run with: npm test, or node tests/ladder.test.js
 "use strict";
 const L = require("../ladder.js");
-const W = require("playset-words");
+const W = require("anna-gram");
 const Random = require("playset/utils").random;
 
 const { check, eq, section, done } = require("./check.js").suite();
