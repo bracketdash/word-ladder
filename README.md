@@ -11,7 +11,7 @@ The arrows button between the words swaps them round. **Random pair** picks two 
 
 ## Words
 
-Words come from the ENABLE word-game list (about 173,000 words, no names), which comes with AnnaGram. A start or end word that isn't in the list still works: the ladder steps off it straight onto real words.
+Words come from the ENABLE word-game list (about 173,000 words, no names), which comes with AnnaGram. A start or end word that isn't in the list still works: the ladder steps off it straight onto real words. Rude words never turn up in a random pair or on the way, but you can still type one as an end.
 
 ## How it works
 

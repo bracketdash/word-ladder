@@ -6,7 +6,7 @@ const Random = require("playset/utils").random;
 
 const { check, eq, section, done } = require("./check.js").suite();
 
-const WORDS = new Set(W.list("enable"));
+const WORDS = new Set(W.list("enable").filter((w) => !W.isRude(w))); // the words a ladder may use
 const ABC = "abcdefghijklmnopqrstuvwxyz";
 
 /** Every word one letter from `w`, found by trying every letter in every place. */
@@ -95,6 +95,15 @@ section("random pairs", () => {
     check(`pair ${i + 1}: not the last start again`, from !== last[0]);
     last = [from, to];
   }
+});
+
+section("rude words", () => {
+  const rng = Random.seeded(11);
+  const shown = [];
+  for (let i = 0; i < 25; i++) shown.push(...L.randomPair(rng));
+  eq("never in a random pair", shown.filter(W.isRude), []);
+  eq("never a rung", L.solve("hats", "sots").ladders.flat().filter(W.isRude), []);
+  check("but one that's typed still works", L.solve("shit", "shot").steps === 1 && !L.solve("shit", "shot").missing.length);
 });
 
 section("saves", () => {

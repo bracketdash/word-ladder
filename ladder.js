@@ -8,6 +8,8 @@
   "use strict";
 
   const Words = root.AnnaGram || require("anna-gram");
+  // Swearing and slurs, which the page never brings up by itself. (A browser may hold an AnnaGram from before isRude.)
+  const isRude = Words.isRude || (() => false);
   const Random = (root.Playset && root.Playset.random) || require("playset/utils").random;
 
   const MAX = 15; // the longest word the page takes
@@ -51,9 +53,9 @@
     return costs.has(word) ? costs.get(word) : RARE;
   }
 
-  /** Every word one letter away from `word`, plus any of `extra` (the two ends, which may not be in the list). */
+  /** Every word one letter away from `word` but the rude ones, plus any of `extra` (the two ends, which may be any word at all). */
   function oneAway(word, extra = []) {
-    const out = new Set(Words.neighbors(word));
+    const out = new Set(Words.neighbors(word).filter((w) => !isRude(w)));
     for (const w of extra) if (w !== word && w.length === word.length && changes(w, word).length === 1) out.add(w);
     return [...out];
   }
@@ -154,7 +156,7 @@
    * 4 or 5 letters long, not the same as `last` ([from, to]).
    */
   function randomPair(rng = Math.random, last = []) {
-    const everyday = (w) => cost(w) < 13; // about the 8,000 most used words
+    const everyday = (w) => cost(w) < 13 && !isRude(w); // about the 8,000 most used words
     for (let tries = 0; tries < 50; tries++) {
       const n = rng() < 0.6 ? 4 : 5;
       const pool = dictionary().words.filter((w) => w.length === n && everyday(w));
