@@ -7,7 +7,7 @@
 (function (root) {
   "use strict";
 
-  const Words = (root.Playset && root.Playset.words) || require("anna-gram");
+  const Words = root.AnnaGram || require("anna-gram");
   const Random = (root.Playset && root.Playset.random) || require("playset/utils").random;
 
   const MAX = 15; // the longest word the page takes
