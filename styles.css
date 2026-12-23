@@ -18,13 +18,6 @@
 
 .ends input { width: 100%; }
 
-.tools {
-  display: flex;
-  gap: var(--ps-space-2);
-  justify-content: center;
-  margin-top: var(--ps-space-4);
-}
-
 /* ---------- the ladder ---------- */
 
 .results { margin-top: var(--ps-space-5); }
