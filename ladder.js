@@ -1,4 +1,4 @@
-/* Word Ladder Solver: the rules and the search. Works in a page (window.WordLadder) and in Node.
+/* Word Ladder: the rules and the search. Works in a page (window.WordLadder) and in Node.
 
    A ladder goes from one word to another of the same length, changing one
    letter at a time, and every word on the way must be a real word. The best
@@ -155,7 +155,7 @@
    * A random pair of everyday words that a ladder of 4 to 6 steps joins,
    * 4 or 5 letters long, not the same as `last` ([from, to]).
    */
-  function randomPair(rng = Math.random, last = []) {
+  function randomPair(rng = Math.random, last = [], duel = false) {
     const everyday = (w) => cost(w) < 13 && !isRude(w); // about the 8,000 most used words
     for (let tries = 0; tries < 50; tries++) {
       const n = rng() < 0.6 ? 4 : 5;
@@ -163,21 +163,91 @@
       const from = Random.another(pool, last[0], rng);
       const dist = distances(from, [], 6);
       const ends = [...dist].filter(([w, d]) => d >= 4 && everyday(w)).map(([w]) => w);
+      if (duel && duelMoves([from], ends[0] || from).length < 4) continue; // (or it could be over at once)
       if (ends.length) return [from, Random.another(ends, last[1], rng)];
     }
     return ["cold", "warm"];
   }
 
-  /** A saved game: { from, to }, whatever was stored. */
-  function normalize(saved) {
-    const s = saved && typeof saved === "object" ? saved : {};
-    return {
-      from: typeof s.from === "string" ? cleanWord(s.from) : "",
-      to: typeof s.to === "string" ? cleanWord(s.to) : "",
-    };
+  /** What's wrong with stepping from `word` to `next` on the way to `to`, in words, or "" if it's fine. */
+  function problem(word, next, to) {
+    if (next.length !== word.length) return `It needs ${word.length} letters.`;
+    const n = changes(word, next).length;
+    const name = next.toUpperCase();
+    if (!n) return "Change one letter.";
+    if (n > 1) return `${name} changes ${n} letters. Change just one.`;
+    if (next !== to && !isWord(next)) return `${name} isn't in the word list.`;
+    return "";
   }
 
-  const api = { MAX, RARE, cleanWord, changes, isWord, cost, oneAway, distances, solve, randomPair, normalize };
+  /* ---------- a duel ----------
+     Two players take turns adding a word to the same ladder. A letter can't come back to a place
+     it's already been in, so a duel always ends: whoever lands on the last word wins, and so does
+     whoever leaves the other with no word to add. */
+  const WIN = 1000;
+  const around = new Map(); // the words one letter from each word, once worked out
+
+  /** Every word that can come next in a duel, after the words so far (the first one included). */
+  function duelMoves(words, to) {
+    const last = words[words.length - 1];
+    if (last === to) return [];
+    if (!around.has(last)) around.set(last, oneAway(last));
+    const near = around.get(last);
+    const all = changes(last, to).length === 1 && !near.includes(to) ? [...near, to] : near;
+    return all.filter((w) => {
+      const [i] = changes(last, w);
+      return words.every((v) => v[i] !== w[i]);
+    });
+  }
+
+  /** What's wrong with adding `next` to a duel, in words, or "" if it's fine. */
+  function duelProblem(words, next, to) {
+    const last = words[words.length - 1], why = problem(last, next, to);
+    if (why) return why;
+    const [i] = changes(last, next);
+    if (words.some((v) => v[i] === next[i])) return `${next[i].toUpperCase()} has already been letter ${i + 1}. Look up that column.`;
+    return duelMoves(words, to).includes(next) ? "" : `${next.toUpperCase()} isn't in the word list.`;
+  }
+
+  /** The rules as MinnieMax takes them. The state is { words, to }. */
+  const duelRules = {
+    getMoves: ({ state }) => duelMoves(state.words, state.to),
+    getNextState: ({ state, player, move }) => ({ state: { words: [...state.words, move], to: state.to }, player: 3 - player }),
+    isGameOver: ({ state }) => !duelMoves(state.words, state.to).length,
+    /** A win for whoever added the last word once the other can't go on. Until then, a choice of safe words is worth a little. */
+    getStateScore({ state, player, movesRemaining, lastPlayer }) {
+      const moves = duelMoves(state.words, state.to);
+      if (!moves.length) return player === lastPlayer ? WIN + movesRemaining : 0;
+      if (player === lastPlayer) return 0;
+      if (moves.includes(state.to)) return WIN / 2;
+      return Math.min(20, moves.filter((w) => changes(w, state.to).length > 1).length);
+    },
+  };
+
+  /**
+   * A saved game, whatever was stored: { from, to, rungs, by }. `rungs` are the words after
+   * the first, each one letter from the last; `by` has a 1 for each one the solver gave.
+   * `vs` is who it's against: 0 for nobody, 1 for MinnieMax (which goes first if `first`), 2 for a friend.
+   */
+  function normalize(saved) {
+    const s = saved && typeof saved === "object" ? saved : {};
+    const vs = s.vs === 1 || s.vs === 2 ? s.vs : 0;
+    const out = {
+      from: typeof s.from === "string" ? cleanWord(s.from) : "",
+      to: typeof s.to === "string" ? cleanWord(s.to) : "",
+      rungs: [], by: [], vs, first: s.first === true,
+    };
+    let last = out.from;
+    for (const [i, w] of (Array.isArray(s.rungs) ? s.rungs.slice(0, 200) : []).entries()) {
+      if (typeof w !== "string" || cleanWord(w) !== w || w.length !== last.length || changes(last, w).length !== 1 || last === out.to || (vs && !duelMoves([out.from, ...out.rungs], out.to).includes(w))) break;
+      out.rungs.push(w);
+      out.by.push(Array.isArray(s.by) && s.by[i] === 1 ? 1 : 0);
+      last = w;
+    }
+    return out;
+  }
+
+  const api = { MAX, RARE, cleanWord, changes, isWord, cost, oneAway, distances, solve, randomPair, problem, normalize, WIN, duelMoves, duelProblem, duelRules };
   root.WordLadder = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

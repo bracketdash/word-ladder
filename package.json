@@ -1,13 +1,14 @@
 {
   "name": "word-ladder",
   "private": true,
-  "description": "Type two words to see the shortest word ladder between them, changing one letter at a time, made of the most everyday words.",
+  "description": "Play Word Ladder alone, with or without hints, or as a duel against MinnieMax or a friend. Or type two words to see the shortest way.",
   "scripts": {
     "test": "node --test",
     "stamp": "node tools/stamp.js"
   },
   "devDependencies": {
-    "playset": "^1.1.2",
-    "anna-gram": "^1.2.0"
+    "anna-gram": "^1.2.0",
+    "minnie-max": "^7.2.0",
+    "playset": "^1.1.2"
   }
 }

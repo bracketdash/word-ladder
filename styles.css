@@ -1,4 +1,4 @@
-/* Word Ladder Solver: only what's particular to this app.
+/* Word Ladder: only what's particular to this app.
    The frame, controls and colors come from Playset (playset.css). */
 
 .lead {
@@ -19,10 +19,6 @@
 .ends input { width: 100%; }
 
 /* ---------- the ladder ---------- */
-
-.results { margin-top: var(--ps-space-5); }
-
-.status { margin-top: 0; }
 
 .found-head {
   align-items: center;
@@ -49,7 +45,7 @@
   flex-direction: column;
   gap: var(--ps-space-2);
   list-style: none;
-  margin: var(--ps-space-4) 0 var(--ps-space-3);
+  margin: var(--ps-space-3) 0;
   padding: 0;
 }
 
@@ -58,6 +54,56 @@
   justify-content: center;
 }
 
-@media (min-width: 960px) {
-  .results { margin-top: 0; }
+/* The solver's words, and the gap still to cross. */
+.rung.is-found .ps-tile { color: var(--ps-accent); }
+.rung.is-gap { color: var(--ps-faint); line-height: 1; text-align: center; }
+.note { min-height: 1lh; text-align: center; }
+.note.is-error { color: var(--ps-danger); }
+.ends { margin-bottom: var(--ps-space-3); }
+
+.next {
+  display: flex;
+  gap: var(--ps-space-2);
+  margin: 0 0 var(--ps-space-3);
 }
+
+.next input { flex: 1; min-width: 0; text-transform: uppercase; }
+.next[hidden], .ends[hidden] { display: none; }
+
+/* ---------- playing ---------- */
+
+.moves { flex-wrap: nowrap; gap: 6px; margin: 0 0 var(--ps-space-3); }
+.moves > button { padding-inline: 12px; white-space: nowrap; }
+
+.go {
+  display: flex;
+  gap: var(--ps-space-2);
+  margin-bottom: var(--ps-space-4);
+}
+
+.go > button {
+  flex: 1 1 auto;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+.ps-pane .ps-options { margin-top: var(--ps-space-3); }
+
+/* These set a display of their own, which would beat the hidden attribute. */
+[data-for][hidden], .go > button[hidden], .answers[hidden], #pager[hidden] { display: none; }
+
+/* ---------- a duel ---------- */
+
+.rung { position: relative; }
+
+.who {
+  color: var(--ps-muted);
+  font-size: var(--ps-text-sm);
+  left: 0;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.ps-options select { max-width: 60%; }
+.ps-options > label[hidden] { display: none; }

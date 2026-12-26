@@ -1,4 +1,4 @@
-// Word Ladder Solver checks. Run with: npm test, or node tests/ladder.test.js
+// Word Ladder checks. Run with: npm test, or node tests/ladder.test.js
 "use strict";
 const L = require("../ladder.js");
 const W = require("anna-gram");
@@ -107,9 +107,50 @@ section("rude words", () => {
 });
 
 section("saves", () => {
-  eq("nothing saved", L.normalize(null), { from: "", to: "" });
-  eq("a good save", L.normalize({ from: "cold", to: "warm" }), { from: "cold", to: "warm" });
-  eq("a broken one", L.normalize({ from: 5, to: "W4RM!" }), { from: "", to: "wrm" });
+  eq("nothing saved", L.normalize(null), { from: "", to: "", rungs: [], by: [], vs: 0, first: false });
+  eq("a good save", L.normalize({ from: "cold", to: "warm", rungs: ["cord", "card"], by: [0, 1] }), { from: "cold", to: "warm", rungs: ["cord", "card"], by: [0, 1], vs: 0, first: false });
+  eq("rungs that don't follow are dropped", L.normalize({ from: "cold", to: "warm", rungs: ["cord", "warm", "card"] }).rungs, ["cord"]);
+  eq("nothing goes on past the end", L.normalize({ from: "cat", to: "cot", rungs: ["cot", "dot"] }).rungs, ["cot"]);
+  eq("a broken one", L.normalize({ from: 5, to: "W4RM!" }), { from: "", to: "wrm", rungs: [], by: [], vs: 0, first: false });
+  eq("a good step", L.problem("cold", "cord", "warm"), "");
+  eq("an end that isn't in the list is fine", L.problem("cat", "caz", "caz"), "");
+  eq("not a word", L.problem("cold", "cxld", "warm"), "CXLD isn't in the word list.");
+  eq("two letters at once", L.problem("cold", "card", "warm"), "CARD changes 2 letters. Change just one.");
+  eq("no change", L.problem("cold", "cold", "warm"), "Change one letter.");
+  eq("the wrong length", L.problem("cold", "col", "warm"), "It needs 4 letters.");
 });
 
-done();
+// The duel: no letter comes back to a place, and MinnieMax's answers against a plain full search.
+{
+  const go = ["cat", "cot", "dot"];
+  const moves = L.duelMoves(go, "zoo");
+  check("no letter comes back to its place", moves.length > 5 && moves.every((w) => w[0] !== "c" && w[0] !== "d" && w[1] !== "a" && w[1] !== "o" || L.changes("dot", w)[0] === 2 || (L.changes("dot", w)[0] === 0 && w[0] !== "c") || (L.changes("dot", w)[0] === 1 && w[1] !== "a")), moves);
+  check("cat can't come back", !L.duelMoves(["cat", "cot"], "zoo").includes("cat"));
+  eq("a letter that's been there", L.duelProblem(["cat", "cot"], "cat", "zoo"), "A has already been letter 2. Look up that column.");
+  eq("a fine word", L.duelProblem(["cat", "cot"], "dot", "zoo"), "");
+  eq("over once the last word is on", L.duelMoves(["cat", "cot"], "cot"), []);
+  check("an end that isn't in the list can be landed on", L.duelMoves(["cat"], "czt").includes("czt"));
+  eq("a duel saved with a word it doesn't allow", L.normalize({ from: "cat", to: "zoo", rungs: ["cot", "cat"], vs: 1 }).rungs, ["cot"]);
+  const MinnieMax = require("minnie-max");
+  const plain = (words, to) => { const m = L.duelMoves(words, to); return !!m.length && m.some((w) => !plain([...words, w], to)); }; // can the player to move win?
+  const count = (words, to, cap) => { let n = 0; const go = (w) => { if (++n > cap) return; for (const m of L.duelMoves(w, to)) go([...w, m]); }; go(words); return n; };
+  (async () => {
+    const engine = new MinnieMax({ ...L.duelRules, initialState: { words: ["cat"], to: "dog" }, efforts: { low: 250 }, effort: "low" });
+    let seed = 5, tested = 0, right = 0, wrong = 0;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let tries = 0; tries < 400 && tested < 40; tries++) {
+      const [from, to] = L.randomPair(rnd, [], true);
+      const words = [from];
+      while (words.length < 40 && count(words, to, 400) > 400) { const m = L.duelMoves(words, to); words.push(m[Math.floor(rnd() * m.length)]); }
+      if (!L.duelMoves(words, to).length) continue;
+      const scored = await engine.getScoredMoves({ words, to }, 1);
+      const { outcome } = MinnieMax.readScore(scored[0], L.WIN);
+      tested++;
+      if (outcome === (plain(words, to) ? "win" : "lose")) right++;
+      else if (outcome !== "even") wrong++; // ("even" only says it ran out of time to tell)
+    }
+    check("near a duel's end, MinnieMax never says the wrong player can force a win", tested >= 30 && !wrong, { tested, wrong });
+    check("and nearly always knows who can", right >= tested * 0.85, { tested, right });
+    done();
+  })();
+}

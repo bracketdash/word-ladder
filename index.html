@@ -3,12 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Word Ladder Solver</title>
-    <meta name="description" content="Type two words to see the shortest word ladder between them, changing one letter at a time, made of the most everyday words." />
+    <title>Word Ladder</title>
+    <meta name="description" content="Play Word Ladder alone, with or without hints, or as a duel against MinnieMax or a friend. Or type two words to see the shortest way." />
     <link rel="icon" href="https://bracketdash.github.io/hatchlings/images/egg.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/playset@1/playset.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/playset@^1.4/playset.css" />
     <link rel="stylesheet" href="https://bracketdash.github.io/hatchlings/plugs.css" />
-    <link rel="stylesheet" href="styles.css?v=ea1a1ad2" />
+    <link rel="stylesheet" href="styles.css?v=93dd0555" />
     <script>try { document.documentElement.dataset.psTheme = localStorage.getItem("ps-theme") || "auto"; } catch (e) { document.documentElement.dataset.psTheme = "auto"; }</script>
     <meta name="theme-color" content="#28343f" />
   </head>
@@ -18,7 +18,7 @@
         <a class="ps-home egg" href="https://bracketdash.github.io/hatchlings/" aria-label="All Hatchlings" title="All Hatchlings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1.8c4.4 0 7.8 6.3 7.8 11.6a7.8 7.8 0 0 1-15.6 0C4.2 8.1 7.6 1.8 12 1.8z" /><path d="M4.4 11.8l3.4 2.7 2.7-3.3 3 3.3 2.7-3.3 3.4 2.6" /></svg>
         </a>
-        <h1>Word Ladder Solver</h1>
+        <h1>Word Ladder</h1>
         <div class="ps-header__tools">
           <ps-help>
             <h2>How to play Word Ladder</h2>
@@ -32,6 +32,15 @@
               <li>Every rung must be a real word.</li>
             </ul>
             <p>For example, CAT to DOG can go CAT, COT, COG, DOG: three steps.</p>
+            <h3>A duel</h3>
+            <p>Two players can build the same ladder, taking turns to add a word. A letter can't come back to a place it's already been, so look up that column first. Land on the last word and you win. You also win if the other player has no word to add. So be careful about getting one letter away!</p>
+            <h3>Using this page</h3>
+            <ul>
+              <li>Type your next word and tap <b>Add</b>. It joins up by itself once you're one letter away.</li>
+              <li><b>Show one word</b> gives the next word on a shortest way from where you are, and <b>Auto</b> keeps going by itself. Turn off <b>Show hints</b> to play without them.</li>
+              <li>To play a duel, pick who it's against under <b>Play against</b>. The best word shows under the ladder, unless hints are off.</li>
+              <li>To use two words of your own, pick <b>Set up</b> and type them. Then play it, or tap <b>Solve</b>. The arrows show other ladders just as short.</li>
+            </ul>
             <h3>Tips</h3>
             <ul>
               <li>Count how many letters differ between the start and end words. You'll need at least that many steps, and often a few more.</li>
@@ -43,9 +52,26 @@
         </div>
       </header>
       <div class="ps-container ps-panes">
-        <div class="ps-pane ps-pane--sticky">
+        <div class="ps-pane">
           <p class="ps-lead lead">Get from one word to another, one letter at a time.</p>
-          <div class="ends">
+          <div class="found-head">
+            <p class="total" id="total"></p>
+            <div class="ps-btn-group" id="pager">
+              <button type="button" class="ps-btn--icon" id="prev" aria-label="Previous ladder">
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </button>
+              <button type="button" class="count" id="count" disabled></button>
+              <button type="button" class="ps-btn--icon" id="after" aria-label="Next ladder">
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </button>
+            </div>
+          </div>
+          <ol class="rungs" id="rungs"></ol>
+          <p class="ps-hint note" id="note" aria-live="polite"></p>
+        </div>
+
+        <div class="ps-pane ps-pane--sticky">
+          <div class="ends" data-for="setup">
             <div class="ps-field">
               <label class="ps-field__label" for="from">From</label>
               <input class="ps-input-puzzle" id="from" type="text" maxlength="15" spellcheck="false" autocomplete="off" autocapitalize="characters" autocorrect="off" enterkeyhint="next" />
@@ -58,32 +84,32 @@
               <input class="ps-input-puzzle" id="to" type="text" maxlength="15" spellcheck="false" autocomplete="off" autocapitalize="characters" autocorrect="off" enterkeyhint="done" />
             </div>
           </div>
-          <div class="ps-row">
-            <button type="button" id="random">Random pair</button>
-            <button type="button" class="ps-btn--quiet" id="clear">Clear</button>
+          <form class="next" id="form" data-for="play">
+            <label class="ps-sr-only" for="next">Your next word</label>
+            <input class="ps-input-puzzle" id="next" type="text" maxlength="15" placeholder="Next word" spellcheck="false" autocomplete="off" autocapitalize="characters" autocorrect="off" enterkeyhint="go" />
+            <button type="submit" class="ps-btn--primary" id="add">Add</button>
+          </form>
+          <div class="ps-row moves">
+            <button type="button" id="undo">Undo</button>
+            <button type="button" id="clear">Start over</button>
+            <button type="button" id="random">New puzzle</button>
           </div>
-        </div>
-
-        <div class="ps-pane">
-          <section class="results" aria-live="polite">
-            <p class="ps-status is-quiet status" id="status"></p>
-            <div id="found" hidden>
-              <div class="found-head">
-                <p class="total" id="total"></p>
-                <div class="ps-btn-group" id="pager">
-                  <button type="button" class="ps-btn--icon" id="prev" aria-label="Previous ladder">
-                    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                  </button>
-                  <button type="button" class="count" id="count" disabled></button>
-                  <button type="button" class="ps-btn--icon" id="next" aria-label="Next ladder">
-                    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                  </button>
-                </div>
-              </div>
-              <ol class="rungs" id="rungs"></ol>
-              <p class="ps-hint" id="missing" hidden></p>
-            </div>
-          </section>
+          <div class="go">
+            <button type="button" class="ps-btn--primary" id="solve">Solve</button>
+            <button type="button" id="step">Show one word</button>
+            <button type="button" id="auto" title="Keep going by itself until it's solved"></button>
+          </div>
+          <div class="ps-segmented ps-segmented--block modes" id="modes" role="radiogroup" aria-label="Play, or set up a puzzle">
+            <button type="button" role="radio" data-mode="play">Play</button>
+            <button type="button" role="radio" data-mode="setup">Set up</button>
+          </div>
+          <div class="ps-options">
+            <label>Play against <select id="vs"><option value="0">Nobody</option><option value="1">MinnieMax</option><option value="2">A friend</option></select></label>
+            <label id="level-row">MinnieMax's effort <select id="level"><option value="low">Low</option><option value="medium">Mid</option><option value="high">High</option></select></label>
+            <label id="first-row">MinnieMax goes first <span class="ps-switch"><input type="checkbox" id="first" /></span></label>
+            <label>Show hints <span class="ps-switch"><input type="checkbox" id="hints" /></span></label>
+            <label>Auto goes on to another puzzle <span class="ps-switch"><input type="checkbox" id="again" /></span></label>
+          </div>
         </div>
       </div>
       <div class="ps-container app-foot">
@@ -92,11 +118,15 @@
           <div class="plugs">
             <a class="plug" href="https://bracketdash.github.io/playset/">
               <img src="https://bracketdash.github.io/hatchlings/images/playset.svg" alt="" width="56" height="56" loading="lazy" />
-              <span><b>Playset</b> The UI kit this solver wears: phone-first controls, light and dark, and a help window, from one stylesheet.</span>
+              <span><b>Playset</b> The UI kit this game wears: phone-first controls, light and dark, and a help window, from one stylesheet.</span>
+            </a>
+            <a class="plug" href="https://bracketdash.github.io/minnie-max/">
+              <img src="https://bracketdash.github.io/hatchlings/images/minniemax.webp" alt="" width="56" height="56" loading="lazy" />
+              <span><b>MinnieMax</b> The look-ahead engine behind the duel: it plays against you, and finds the best word.</span>
             </a>
             <a class="plug" href="https://bracketdash.github.io/anna-gram/">
               <img src="https://bracketdash.github.io/hatchlings/images/anna-gram.svg" alt="" width="56" height="56" loading="lazy" />
-              <span><b>AnnaGram</b> The word library behind this solver: word lists packed small, and fast ways to search them.</span>
+              <span><b>AnnaGram</b> The word library behind this game: word lists packed small, and fast ways to search them.</span>
             </a>
           </div>
         </section>
@@ -105,12 +135,14 @@
         </footer>
       </div>
     </main>
-    <script src="https://cdn.jsdelivr.net/npm/playset@1/playset.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/playset@1/plugins/utils/playset-utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/playset@^1.4/playset.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/playset@^1.4/plugins/utils/playset-utils.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/anna-gram@1/anna-gram.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/anna-gram@1/lists/enable.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/anna-gram@1/lists/common.js"></script>
-    <script src="ladder.js?v=6731e5fc"></script>
-    <script src="app.js?v=fcdb67ee"></script>
+    <script src="https://bracketdash.github.io/hatchlings/speed.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/minnie-max@^7.2/minnie-max.js"></script>
+    <script src="ladder.js?v=0cdbbc81"></script>
+    <script src="app.js?v=276a095a"></script>
   </body>
 </html>
